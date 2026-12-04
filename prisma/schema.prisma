@@ -1,0 +1,411 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================================
+// Enums (from technical_requirement.md & backend_requirement.md)
+// ============================================================================
+
+enum PublicationStatus {
+  DRAFT
+  NEEDS_REVIEW
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+  REJECTED
+}
+
+enum LifecycleStatus {
+  EXPECTED
+  TENTATIVE
+  NOTIFIED
+  APPLICATION_OPEN
+  APPLICATION_CLOSED
+  POSTPONED
+  CANCELLED
+  ADMIT_CARD_OUT
+  ANSWER_KEY_OUT
+  RESULT_DECLARED
+  REVISED_RESULT
+  EXPIRED
+  NEEDS_REVIEW
+}
+
+enum ConfidenceStatus {
+  VERIFIED
+  PARTIALLY_VERIFIED
+  TENTATIVE
+  NEEDS_REVIEW
+  WITHDRAWN
+}
+
+enum RightsStatus {
+  UNKNOWN
+  REVIEW_REQUIRED
+  PERMISSION_REQUESTED
+  PERMITTED_WITH_CONDITIONS
+  NOT_PERMITTED
+  LICENSED
+}
+
+enum UserRole {
+  VISITOR
+  USER
+  EDITOR
+  REVIEWER
+  ADMIN
+  SUPER_ADMIN
+}
+
+enum OpportunityType {
+  JOB
+  EXAM
+  ADMIT_CARD
+  ANSWER_KEY
+  RESULT
+  SCHOLARSHIP
+  ADMISSION
+  COURSE
+  SCHEME
+  FELLOWSHIP
+  INTERNSHIP
+  APPRENTICESHIP
+}
+
+enum EventType {
+  NOTIFICATION
+  APPLICATION_OPEN
+  APPLICATION_CLOSE
+  CORRECTION_WINDOW
+  EXAM_SCHEDULE
+  CITY_SLIP
+  ADMIT_CARD
+  ANSWER_KEY
+  OBJECTION_WINDOW
+  RESULT
+  CUT_OFF
+  REVISED_RESULT
+  CORRIGENDUM
+  POSTPONEMENT
+  CANCELLATION
+}
+
+enum CorrectionReportStatus {
+  OPEN
+  IN_REVIEW
+  RESOLVED
+  DISMISSED
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  DELIVERED
+  FAILED
+  SUPPRESSED
+}
+
+// ============================================================================
+// Core Entities (Phase 1 public data + Phase 2/3 schema boundaries)
+// ============================================================================
+
+model Authority {
+  id             String   @id @default(uuid()) @db.Uuid
+  name           String
+  slug           String   @unique
+  authorityType  String   @map("authority_type")
+  officialDomain String   @map("official_domain")
+  region         String
+  description    String?
+  isActive       Boolean  @default(true) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  sourceEndpoints SourceEndpoint[]
+  opportunities   Opportunity[]
+
+  @@index([region])
+  @@map("authorities")
+}
+
+model SourceEndpoint {
+  id               String       @id @default(uuid()) @db.Uuid
+  authorityId      String       @map("authority_id") @db.Uuid
+  url              String
+  title            String
+  sourceType       String       @map("source_type")
+  policyUrl        String?      @map("policy_url")
+  accessMethod     String       @map("access_method")
+  robotsReviewedAt DateTime?    @map("robots_reviewed_at") @db.Timestamptz(6)
+  rightsStatus     RightsStatus @default(UNKNOWN) @map("rights_status")
+  rightsEvidence   String?      @map("rights_evidence")
+  reviewedById     String?      @map("reviewed_by") @db.Uuid
+  reviewedAt       DateTime?    @map("reviewed_at") @db.Timestamptz(6)
+  lastCheckedAt    DateTime?    @map("last_checked_at") @db.Timestamptz(6)
+  isActive         Boolean      @default(true) @map("is_active")
+  createdAt        DateTime     @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt        DateTime     @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  authority  Authority        @relation(fields: [authorityId], references: [id], onDelete: Restrict)
+  reviewedBy User?            @relation("SourceEndpointReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  evidences  SourceEvidence[]
+  checkRuns  SourceCheckRun[]
+
+  @@index([authorityId])
+  @@index([rightsStatus])
+  @@index([lastCheckedAt])
+  @@map("source_endpoints")
+}
+
+model Opportunity {
+  id                 String            @id @default(uuid()) @db.Uuid
+  slug               String            @unique
+  title              String
+  opportunityType    OpportunityType   @map("opportunity_type")
+  category           String
+  authorityId        String            @map("authority_id") @db.Uuid
+  region             String
+  noticeNumber       String?           @map("notice_number")
+  noticeYear         Int?              @map("notice_year")
+  qualification      String?
+  summary            String
+  eligibilitySummary String?           @map("eligibility_summary")
+  feeSummary         String?           @map("fee_summary")
+  vacancySummary     String?           @map("vacancy_summary")
+  officialSourceUrl  String            @map("official_source_url")
+  officialActionUrl  String?           @map("official_action_url")
+  publicationStatus  PublicationStatus @default(DRAFT) @map("publication_status")
+  lifecycleStatus    LifecycleStatus   @default(NOTIFIED) @map("lifecycle_status")
+  confidenceStatus   ConfidenceStatus  @default(NEEDS_REVIEW) @map("confidence_status")
+  isTentative        Boolean           @default(false) @map("is_tentative")
+  publishedAt        DateTime?         @map("published_at") @db.Timestamptz(6)
+  applicationOpenAt  DateTime?         @map("application_open_at") @db.Timestamptz(6)
+  applicationCloseAt DateTime?         @map("application_close_at") @db.Timestamptz(6)
+  machineCheckedAt   DateTime?         @map("machine_checked_at") @db.Timestamptz(6)
+  humanVerifiedAt    DateTime?         @map("human_verified_at") @db.Timestamptz(6)
+  verifiedById       String?           @map("verified_by") @db.Uuid
+  createdById        String?           @map("created_by") @db.Uuid
+  updatedById        String?           @map("updated_by") @db.Uuid
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+  archivedAt         DateTime?         @map("archived_at") @db.Timestamptz(6)
+
+  authority         Authority            @relation(fields: [authorityId], references: [id], onDelete: Restrict)
+  verifiedBy        User?                @relation("OpportunityVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
+  createdBy         User?                @relation("OpportunityCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy         User?                @relation("OpportunityUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  versions          OpportunityVersion[]
+  events            OpportunityEvent[]
+  corrigenda        Corrigendum[]
+  savedBy           SavedOpportunity[]
+  correctionReports CorrectionReport[]
+
+  @@index([authorityId, noticeNumber, noticeYear])
+  @@index([publicationStatus, lifecycleStatus, publishedAt])
+  @@index([applicationCloseAt])
+  @@index([category, region])
+  @@map("opportunities")
+}
+
+model SourceEvidence {
+  id                 String    @id @default(uuid()) @db.Uuid
+  sourceEndpointId   String?   @map("source_endpoint_id") @db.Uuid
+  url                String
+  sourceTitle        String    @map("source_title")
+  publisherReference String?   @map("publisher_reference")
+  sourcePublishedAt  DateTime? @map("source_published_at") @db.Timestamptz(6)
+  capturedAt         DateTime  @default(now()) @map("captured_at") @db.Timestamptz(6)
+  evidenceNote       String?   @map("evidence_note")
+  contentHash        String?   @map("content_hash")
+  storedObjectKey    String?   @map("stored_object_key")
+
+  sourceEndpoint SourceEndpoint?      @relation(fields: [sourceEndpointId], references: [id], onDelete: SetNull)
+  versions       OpportunityVersion[]
+  events         OpportunityEvent[]
+  corrigenda     Corrigendum[]
+
+  @@index([sourceEndpointId])
+  @@map("source_evidences")
+}
+
+model OpportunityVersion {
+  id                 String   @id @default(uuid()) @db.Uuid
+  opportunityId      String   @map("opportunity_id") @db.Uuid
+  versionNumber      Int      @map("version_number")
+  changedFieldsJson  Json     @map("changed_fields_json")
+  previousValuesJson Json     @map("previous_values_json")
+  newValuesJson      Json     @map("new_values_json")
+  changeReason       String   @map("change_reason")
+  evidenceId         String?  @map("evidence_id") @db.Uuid
+  actorId            String?  @map("actor_id") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  opportunity Opportunity     @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  evidence    SourceEvidence? @relation(fields: [evidenceId], references: [id], onDelete: SetNull)
+  actor       User?           @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@unique([opportunityId, versionNumber])
+  @@map("opportunity_versions")
+}
+
+model OpportunityEvent {
+  id               String           @id @default(uuid()) @db.Uuid
+  opportunityId    String           @map("opportunity_id") @db.Uuid
+  eventType        EventType        @map("event_type")
+  eventStatus      String           @map("event_status")
+  title            String?
+  eventAt          DateTime?        @map("event_at") @db.Timestamptz(6)
+  sourceEvidenceId String?          @map("source_evidence_id") @db.Uuid
+  confidenceStatus ConfidenceStatus @default(NEEDS_REVIEW) @map("confidence_status")
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+  createdById      String?          @map("created_by") @db.Uuid
+
+  opportunity    Opportunity     @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  sourceEvidence SourceEvidence? @relation(fields: [sourceEvidenceId], references: [id], onDelete: SetNull)
+  createdBy      User?           @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  notifications  Notification[]
+
+  @@index([opportunityId, eventAt])
+  @@map("opportunity_events")
+}
+
+model Corrigendum {
+  id               String    @id @default(uuid()) @db.Uuid
+  opportunityId    String    @map("opportunity_id") @db.Uuid
+  noticeReference  String    @map("notice_reference")
+  issuedAt         DateTime? @map("issued_at") @db.Timestamptz(6)
+  summaryOfChange  String    @map("summary_of_change")
+  sourceEvidenceId String?   @map("source_evidence_id") @db.Uuid
+  createdAt        DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  opportunity    Opportunity     @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+  sourceEvidence SourceEvidence? @relation(fields: [sourceEvidenceId], references: [id], onDelete: SetNull)
+
+  @@index([opportunityId])
+  @@map("corrigenda")
+}
+
+model User {
+  id              String    @id @default(uuid()) @db.Uuid
+  email           String    @unique
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(6)
+  authProviderId  String?   @unique @map("auth_provider_id")
+  role            UserRole  @default(USER)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(6)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(6)
+
+  reviewedSources      SourceEndpoint[]     @relation("SourceEndpointReviewer")
+  verifiedOpportunities Opportunity[]       @relation("OpportunityVerifier")
+  createdOpportunities Opportunity[]        @relation("OpportunityCreator")
+  updatedOpportunities Opportunity[]        @relation("OpportunityUpdater")
+  versions             OpportunityVersion[]
+  createdEvents        OpportunityEvent[]
+  savedOpportunities   SavedOpportunity[]
+  alertPreferences     AlertPreference[]
+  notifications        Notification[]
+  auditLogs            AuditLog[]
+
+  @@map("users")
+}
+
+model SavedOpportunity {
+  userId        String   @map("user_id") @db.Uuid
+  opportunityId String   @map("opportunity_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@id([userId, opportunityId])
+  @@index([userId])
+  @@map("saved_opportunities")
+}
+
+model AlertPreference {
+  id             String    @id @default(uuid()) @db.Uuid
+  userId         String    @map("user_id") @db.Uuid
+  categoriesJson Json      @map("categories_json")
+  authorityIds   String[]  @map("authority_ids") @db.Uuid
+  frequency      String
+  quietHoursJson Json?     @map("quiet_hours_json")
+  consentedAt    DateTime  @map("consented_at") @db.Timestamptz(6)
+  updatedAt      DateTime  @updatedAt @map("updated_at") @db.Timestamptz(6)
+  unsubscribedAt DateTime? @map("unsubscribed_at") @db.Timestamptz(6)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("alert_preferences")
+}
+
+model Notification {
+  id                 String             @id @default(uuid()) @db.Uuid
+  userId             String             @map("user_id") @db.Uuid
+  opportunityEventId String             @map("opportunity_event_id") @db.Uuid
+  channel            String
+  idempotencyKey     String             @unique @map("idempotency_key")
+  status             NotificationStatus @default(QUEUED)
+  queuedAt           DateTime           @default(now()) @map("queued_at") @db.Timestamptz(6)
+  sentAt             DateTime?          @map("sent_at") @db.Timestamptz(6)
+  providerMessageId  String?            @map("provider_message_id")
+  failureCode        String?            @map("failure_code")
+
+  user             User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  opportunityEvent OpportunityEvent @relation(fields: [opportunityEventId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("notifications")
+}
+
+model SourceCheckRun {
+  id               String    @id @default(uuid()) @db.Uuid
+  sourceEndpointId String    @map("source_endpoint_id") @db.Uuid
+  startedAt        DateTime  @default(now()) @map("started_at") @db.Timestamptz(6)
+  finishedAt       DateTime? @map("finished_at") @db.Timestamptz(6)
+  result           String
+  httpStatus       Int?      @map("http_status")
+  errorCategory    String?   @map("error_category")
+  detailsSafe      String?   @map("details_safe")
+
+  sourceEndpoint SourceEndpoint @relation(fields: [sourceEndpointId], references: [id], onDelete: Cascade)
+
+  @@index([sourceEndpointId, startedAt])
+  @@map("source_check_runs")
+}
+
+model AuditLog {
+  id               String   @id @default(uuid()) @db.Uuid
+  actorId          String?  @map("actor_id") @db.Uuid
+  action           String
+  entityType       String   @map("entity_type")
+  entityId         String   @map("entity_id")
+  safeMetadataJson Json?    @map("safe_metadata_json")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+model CorrectionReport {
+  id             String                 @id @default(uuid()) @db.Uuid
+  opportunityId  String?                @map("opportunity_id") @db.Uuid
+  reportText     String                 @map("report_text")
+  contactEmail   String?                @map("contact_email")
+  status         CorrectionReportStatus @default(OPEN)
+  resolutionNote String?                @map("resolution_note")
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz(6)
+  resolvedAt     DateTime?              @map("resolved_at") @db.Timestamptz(6)
+
+  opportunity Opportunity? @relation(fields: [opportunityId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@map("correction_reports")
+}
