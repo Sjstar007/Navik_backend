@@ -20,11 +20,21 @@ function colRefToIndex(ref) {
     }
     return idx - 1;
 }
+function decodeCommonEntities(text) {
+    return text
+        .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
+        .replace(/&#x([0-9a-fA-F]+);/g, (_, hex) => String.fromCharCode(parseInt(hex, 16)))
+        .replace(/&amp;/g, '&')
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'");
+}
 function extractTextFromXmlNode(node) {
     if (node === null || node === undefined)
         return '';
     if (typeof node === 'string' || typeof node === 'number' || typeof node === 'boolean') {
-        return String(node);
+        return decodeCommonEntities(String(node));
     }
     if (Array.isArray(node)) {
         return node.map(extractTextFromXmlNode).join('');

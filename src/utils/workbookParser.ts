@@ -115,10 +115,21 @@ function colRefToIndex(ref: string): number {
   return idx - 1;
 }
 
+function decodeCommonEntities(text: string): string {
+  return text
+    .replace(/&#(\d+);/g, (_, code: string) => String.fromCharCode(Number(code)))
+    .replace(/&#x([0-9a-fA-F]+);/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16)))
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
+}
+
 function extractTextFromXmlNode(node: unknown): string {
   if (node === null || node === undefined) return '';
   if (typeof node === 'string' || typeof node === 'number' || typeof node === 'boolean') {
-    return String(node);
+    return decodeCommonEntities(String(node));
   }
   if (Array.isArray(node)) {
     return node.map(extractTextFromXmlNode).join('');

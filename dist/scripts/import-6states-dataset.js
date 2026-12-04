@@ -69,6 +69,9 @@ async function run() {
     let publishedCount = 0;
     let needsReviewCount = 0;
     const oppIdByExt = new Map();
+    const calendarExamKeys = new Set(data.events
+        .filter((e) => e.eventType === 'EXAM_SCHEDULE' && e.eventAt)
+        .map((e) => `${e.opportunityExternalId}:${e.eventAt.toISOString().slice(0, 10)}`));
     for (const opp of data.opportunities) {
         const authorityId = authorityIdBySlug.get(opp.authoritySlug);
         if (!authorityId)
@@ -144,24 +147,32 @@ async function run() {
         });
         oppIdByExt.set(opp.externalId, saved.id);
         if (opp.examDateEvent) {
-            await prisma.opportunityEvent.upsert({
-                where: { externalId: opp.examDateEvent.externalId },
-                update: {
-                    title: opp.examDateEvent.title,
-                    eventAt: opp.examDateEvent.eventAt,
-                    eventStatus: opp.examDateEvent.eventStatus,
-                    confidenceStatus: opp.confidenceStatus,
-                },
-                create: {
-                    externalId: opp.examDateEvent.externalId,
-                    opportunityId: saved.id,
-                    eventType: 'EXAM_SCHEDULE',
-                    eventStatus: opp.examDateEvent.eventStatus,
-                    title: opp.examDateEvent.title,
-                    eventAt: opp.examDateEvent.eventAt,
-                    confidenceStatus: opp.confidenceStatus,
-                },
-            });
+            const examKey = `${opp.externalId}:${opp.examDateEvent.eventAt.toISOString().slice(0, 10)}`;
+            if (calendarExamKeys.has(examKey)) {
+                await prisma.opportunityEvent.deleteMany({
+                    where: { externalId: opp.examDateEvent.externalId },
+                });
+            }
+            else {
+                await prisma.opportunityEvent.upsert({
+                    where: { externalId: opp.examDateEvent.externalId },
+                    update: {
+                        title: opp.examDateEvent.title,
+                        eventAt: opp.examDateEvent.eventAt,
+                        eventStatus: opp.examDateEvent.eventStatus,
+                        confidenceStatus: opp.confidenceStatus,
+                    },
+                    create: {
+                        externalId: opp.examDateEvent.externalId,
+                        opportunityId: saved.id,
+                        eventType: 'EXAM_SCHEDULE',
+                        eventStatus: opp.examDateEvent.eventStatus,
+                        title: opp.examDateEvent.title,
+                        eventAt: opp.examDateEvent.eventAt,
+                        confidenceStatus: opp.confidenceStatus,
+                    },
+                });
+            }
         }
     }
     for (const evt of data.events) {
