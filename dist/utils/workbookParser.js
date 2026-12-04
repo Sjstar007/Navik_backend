@@ -40,7 +40,7 @@ function extractTextFromXmlNode(node) {
     }
     return '';
 }
-async function readXlsxSheets(workbookPath) {
+export async function readXlsxSheets(workbookPath) {
     const buffer = await fs.readFile(workbookPath);
     const zip = await JSZip.loadAsync(buffer);
     const parser = new XMLParser({
@@ -111,7 +111,7 @@ async function readXlsxSheets(workbookPath) {
     }
     return sheets;
 }
-function getCell(row, oneBasedCol) {
+export function getCell(row, oneBasedCol) {
     return (row[oneBasedCol - 1] ?? '').trim();
 }
 function slugify(input) {

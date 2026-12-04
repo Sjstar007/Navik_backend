@@ -6,6 +6,7 @@ import {
 } from '../src/utils/dates.js';
 import { validatePublicHttpUrl } from '../src/utils/urlSecurity.js';
 import { parseMasterWorkbook } from '../src/utils/workbookParser.js';
+import { parseSixStatesWorkbook } from '../src/utils/sixStatesWorkbookParser.js';
 
 describe('IST Date Rules & SSRF URL Security', () => {
   it('converts YYYY-MM-DD dates as Asia/Kolkata local dates into UTC', () => {
@@ -54,6 +55,24 @@ describe('Master Workbook Parser', () => {
     // Every research capture opportunity must remain NEEDS_REVIEW (never auto-published)
     for (const opp of parsed.opportunities) {
       expect(opp.publicationStatus).toBe('NEEDS_REVIEW');
+    }
+  });
+
+  it('parses Navik_Dataset_6States_v1.xlsx with 32 Verified PUBLISHED rows and 184 NEEDS_REVIEW rows', async () => {
+    const parsed = await parseSixStatesWorkbook();
+
+    expect(parsed.sourceEndpoints).toHaveLength(73);
+    expect(parsed.opportunities).toHaveLength(216);
+    expect(parsed.events).toHaveLength(32);
+
+    const published = parsed.opportunities.filter((o) => o.publicationStatus === 'PUBLISHED');
+    const needsReview = parsed.opportunities.filter((o) => o.publicationStatus === 'NEEDS_REVIEW');
+
+    expect(published).toHaveLength(32);
+    expect(needsReview).toHaveLength(184);
+
+    for (const ep of parsed.sourceEndpoints) {
+      expect(ep.rightsStatus).toBe('UNKNOWN');
     }
   });
 });

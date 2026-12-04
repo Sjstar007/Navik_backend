@@ -20,6 +20,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:status": "prisma migrate status",
     "db:seed:workbook": "tsx src/scripts/import-workbook.ts",
+    "db:seed:6states": "tsx src/scripts/import-6states-dataset.ts",
     "db:seed:demo": "tsx src/scripts/seed-demo.ts"
   },
   "dependencies": {

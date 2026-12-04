@@ -77,7 +77,7 @@ export function buildPublicOpportunityWhere(
 
   if (query.region) {
     andConditions.push({
-      region: { equals: query.region, mode: 'insensitive' },
+      region: { startsWith: query.region, mode: 'insensitive' },
     });
   }
 
@@ -90,8 +90,19 @@ export function buildPublicOpportunityWhere(
   }
 
   if (query.qualification) {
+    const qualLower = query.qualification.toLowerCase();
+    const qualTermsMap: Record<string, string[]> = {
+      graduate: ['graduat', 'bachelor', 'degree'],
+      '12th pass': ['12', '10+2', 'intermediate', 'senior secondary'],
+      '10th pass': ['10th', 'class 10', 'matric'],
+      'post graduate': ['post graduate', 'master', 'm.sc', 'm.a'],
+      'iti / diploma': ['iti', 'diploma', 'd.el.ed'],
+    };
+    const terms = qualTermsMap[qualLower] ?? [query.qualification];
     andConditions.push({
-      qualification: { contains: query.qualification, mode: 'insensitive' },
+      OR: terms.map((term) => ({
+        qualification: { contains: term, mode: 'insensitive' as const },
+      })),
     });
   }
 
