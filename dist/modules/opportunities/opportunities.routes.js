@@ -1,0 +1,26 @@
+import { Router } from 'express';
+import { validateRequest } from '../../middleware/validate.js';
+import { listOpportunitiesQuerySchema, opportunitySlugParamSchema, } from './opportunities.schema.js';
+import { getPublishedOpportunityBySlug, listPublishedOpportunities, } from './opportunities.service.js';
+export const opportunitiesRouter = Router();
+opportunitiesRouter.get('/opportunities', validateRequest({ query: listOpportunitiesQuerySchema }), async (req, res, next) => {
+    try {
+        const query = req.query;
+        const result = await listPublishedOpportunities(query);
+        res.status(200).json({ data: result });
+    }
+    catch (error) {
+        next(error);
+    }
+});
+opportunitiesRouter.get('/opportunities/:slug', validateRequest({ params: opportunitySlugParamSchema }), async (req, res, next) => {
+    try {
+        const slug = req.params.slug ?? '';
+        const detail = await getPublishedOpportunityBySlug(slug);
+        res.status(200).json({ data: detail });
+    }
+    catch (error) {
+        next(error);
+    }
+});
+//# sourceMappingURL=opportunities.routes.js.map

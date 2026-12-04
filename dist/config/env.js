@@ -1,6 +1,14 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import dotenv from 'dotenv';
 import { z } from 'zod';
-dotenv.config({ quiet: true });
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const backendEnvPath = path.resolve(__dirname, '../../.env');
+dotenv.config({
+    path: fs.existsSync(backendEnvPath) ? backendEnvPath : undefined,
+    quiet: true,
+});
 const envSchema = z.object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
     APP_NAME: z.string().min(1).default('Navik'),

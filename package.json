@@ -18,7 +18,9 @@
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
-    "db:status": "prisma migrate status"
+    "db:status": "prisma migrate status",
+    "db:seed:workbook": "tsx src/scripts/import-workbook.ts",
+    "db:seed:demo": "tsx src/scripts/seed-demo.ts"
   },
   "dependencies": {
     "@prisma/client": "^6.5.0",
@@ -26,7 +28,9 @@
     "dotenv": "^16.4.7",
     "express": "^4.21.2",
     "express-rate-limit": "^7.5.0",
+    "fast-xml-parser": "^5.0.8",
     "helmet": "^8.0.0",
+    "jszip": "^3.10.1",
     "pino": "^9.6.0",
     "pino-http": "^10.4.0",
     "zod": "^3.24.2"

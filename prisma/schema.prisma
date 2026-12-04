@@ -122,6 +122,7 @@ model Authority {
   officialDomain String   @map("official_domain")
   region         String
   description    String?
+  shortName      String?  @map("short_name")
   isActive       Boolean  @default(true) @map("is_active")
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
@@ -135,6 +136,7 @@ model Authority {
 
 model SourceEndpoint {
   id               String       @id @default(uuid()) @db.Uuid
+  externalCode     String?      @unique @map("external_code")
   authorityId      String       @map("authority_id") @db.Uuid
   url              String
   title            String
@@ -164,6 +166,7 @@ model SourceEndpoint {
 
 model Opportunity {
   id                 String            @id @default(uuid()) @db.Uuid
+  externalId         String?           @unique @map("external_id")
   slug               String            @unique
   title              String
   opportunityType    OpportunityType   @map("opportunity_type")
@@ -177,8 +180,12 @@ model Opportunity {
   eligibilitySummary String?           @map("eligibility_summary")
   feeSummary         String?           @map("fee_summary")
   vacancySummary     String?           @map("vacancy_summary")
+  ageSummary         String?           @map("age_summary")
   officialSourceUrl  String            @map("official_source_url")
   officialActionUrl  String?           @map("official_action_url")
+  officialActionLabel String?          @map("official_action_label")
+  sourceTitle        String?           @map("source_title")
+  sourcePublishedAt  DateTime?         @map("source_published_at") @db.Timestamptz(6)
   publicationStatus  PublicationStatus @default(DRAFT) @map("publication_status")
   lifecycleStatus    LifecycleStatus   @default(NOTIFIED) @map("lifecycle_status")
   confidenceStatus   ConfidenceStatus  @default(NEEDS_REVIEW) @map("confidence_status")
@@ -255,6 +262,7 @@ model OpportunityVersion {
 
 model OpportunityEvent {
   id               String           @id @default(uuid()) @db.Uuid
+  externalId       String?          @unique @map("external_id")
   opportunityId    String           @map("opportunity_id") @db.Uuid
   eventType        EventType        @map("event_type")
   eventStatus      String           @map("event_status")
@@ -398,6 +406,7 @@ model CorrectionReport {
   id             String                 @id @default(uuid()) @db.Uuid
   opportunityId  String?                @map("opportunity_id") @db.Uuid
   reportText     String                 @map("report_text")
+  sourceUrl      String?                @map("source_url")
   contactEmail   String?                @map("contact_email")
   status         CorrectionReportStatus @default(OPEN)
   resolutionNote String?                @map("resolution_note")
