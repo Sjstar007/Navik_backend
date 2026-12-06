@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { env } from '../../config/env.js';
 import { checkDatabaseConnection } from '../../db/prisma.js';
@@ -25,11 +26,26 @@ healthRouter.get('/ready', async (_req, res) => {
         timestamp: new Date().toISOString(),
       },
     });
-  } catch {
+  } catch (error) {
+    const message = error instanceof Error ? error.message : '';
+    const databaseCode =
+      error instanceof Prisma.PrismaClientInitializationError
+        ? error.errorCode
+        : error instanceof Prisma.PrismaClientKnownRequestError
+          ? error.code
+          : undefined;
+    const databaseReason = /authentication failed|invalid credentials|wrong password/i.test(message)
+      ? 'authentication'
+      : /can.t reach|timed out|connect|dns/i.test(message)
+        ? 'connection'
+        : 'query';
     res.status(503).json({
       error: {
         code: 'SERVICE_UNAVAILABLE',
         message: 'Database readiness check failed',
+        ...(env.NODE_ENV === 'development'
+          ? { details: { databaseCode, databaseReason } }
+          : {}),
       },
     });
   }
