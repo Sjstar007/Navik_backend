@@ -2,7 +2,6 @@ import { env } from '../../config/env.js';
 import { prisma } from '../../db/prisma.js';
 import { createNotFoundError } from '../../utils/errors.js';
 const ABBREVIATION_EXPANSIONS = {
-    ssc: ['staff selection commission', 'cgl', 'chsl', 'mts'],
     cgl: ['combined graduate level', 'ssc'],
     ibps: ['institute of banking personnel selection', 'banking'],
     sbi: ['state bank of india', 'banking'],
@@ -87,6 +86,10 @@ export function buildPublicOpportunityWhere(query) {
     if (query.q) {
         const tokenGroups = expandSearchTokens(query.q);
         for (const group of tokenGroups) {
+            if (group[0] === 'ssc') {
+                andConditions.push({ authority: { slug: { equals: 'ssc', mode: 'insensitive' } } });
+                continue;
+            }
             andConditions.push({
                 OR: group.flatMap((term) => [
                     { title: { contains: term, mode: 'insensitive' } },
