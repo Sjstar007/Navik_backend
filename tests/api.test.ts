@@ -199,8 +199,11 @@ describe('Phase 1 Public API Endpoints & Security Gates', () => {
     expect(mockPrisma.auditLog.create).toHaveBeenCalledTimes(1);
   });
 
-  it('does not expose Phase 2 admin endpoints in Phase 1', async () => {
-    const res = await request(app).get('/api/v1/admin/opportunities');
-    expect(res.status).toBe(404);
+  it('requires authentication on Phase 2 admin endpoints and rejects unauthenticated requests', async () => {
+    const adminRes = await request(app).get('/api/v1/admin/opportunities');
+    expect(adminRes.status).toBe(401);
+
+    const savedRes = await request(app).get('/api/v1/saved');
+    expect(savedRes.status).toBe(404);
   });
 });

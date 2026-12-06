@@ -154,6 +154,7 @@ export async function listPublishedOpportunities(query) {
             updatedAt: row.updatedAt.toISOString(),
             publishedAt: row.publishedAt?.toISOString() ?? null,
             humanVerifiedAt: row.humanVerifiedAt?.toISOString() ?? null,
+            feeSummary: row.feeSummary,
             isTentative: row.isTentative,
             isSamplePreview: row.title.startsWith('[Sample Preview]'),
         };
@@ -196,6 +197,12 @@ export async function getPublishedOpportunityBySlug(slug) {
                         select: { url: true },
                     },
                 },
+            },
+            previousYearPapers: {
+                where: {
+                    confidenceStatus: { not: 'WITHDRAWN' },
+                },
+                orderBy: [{ year: 'desc' }, { title: 'asc' }],
             },
         },
     });
@@ -253,6 +260,14 @@ export async function getPublishedOpportunityBySlug(slug) {
             issuedAt: corr.issuedAt?.toISOString() ?? null,
             summaryOfChange: corr.summaryOfChange,
             sourceUrl: corr.sourceEvidence?.url ?? null,
+        })),
+        previousYearPapers: (row.previousYearPapers ?? []).map((paper) => ({
+            id: paper.id,
+            year: paper.year,
+            title: paper.title,
+            paperUrl: paper.paperUrl,
+            sourceTitle: paper.sourceTitle,
+            confidenceStatus: paper.confidenceStatus,
         })),
         disclaimer: `${env.APP_NAME} is an independent information platform — not a government website. Always verify details on the official authority notice.`,
     };

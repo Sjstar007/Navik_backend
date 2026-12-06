@@ -32,6 +32,7 @@ export function createApp() {
         },
         credentials: false,
     }));
+    app.use('/api/v1/admin/import', express.json({ limit: '6mb' }));
     app.use(express.json({ limit: '256kb' }));
     app.use(express.urlencoded({ extended: false, limit: '256kb' }));
     // Root-level container/load-balancer health probes

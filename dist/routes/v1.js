@@ -1,6 +1,8 @@
 import { Router } from 'express';
 import { env } from '../config/env.js';
+import { adminRouter } from '../modules/admin/admin.router.js';
 import { authoritiesRouter } from '../modules/authorities/authorities.routes.js';
+import { campaignsRouter } from '../modules/campaigns/campaigns.routes.js';
 import { categoriesRouter } from '../modules/categories/categories.routes.js';
 import { correctionReportsRouter } from '../modules/correction-reports/correctionReports.routes.js';
 import { eventsRouter } from '../modules/events/events.routes.js';
@@ -13,6 +15,8 @@ v1Router.use(categoriesRouter);
 v1Router.use(authoritiesRouter);
 v1Router.use(eventsRouter);
 v1Router.use(correctionReportsRouter);
+v1Router.use(campaignsRouter);
+v1Router.use('/admin', adminRouter);
 v1Router.get('/meta', (_req, res) => {
     res.status(200).json({
         data: {

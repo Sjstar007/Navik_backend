@@ -110,6 +110,19 @@ enum NotificationStatus {
   SUPPRESSED
 }
 
+enum CampaignPlacement {
+  HOMEPAGE_SPONSORED
+  SEARCH_SIDEBAR
+  CATEGORY_BANNER
+}
+
+enum CampaignStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ENDED
+}
+
 // ============================================================================
 // Core Entities (Phase 1 public data + Phase 2/3 schema boundaries)
 // ============================================================================
@@ -206,11 +219,12 @@ model Opportunity {
   verifiedBy        User?                @relation("OpportunityVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
   createdBy         User?                @relation("OpportunityCreator", fields: [createdById], references: [id], onDelete: SetNull)
   updatedBy         User?                @relation("OpportunityUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
-  versions          OpportunityVersion[]
-  events            OpportunityEvent[]
-  corrigenda        Corrigendum[]
-  savedBy           SavedOpportunity[]
-  correctionReports CorrectionReport[]
+  versions           OpportunityVersion[]
+  events             OpportunityEvent[]
+  corrigenda         Corrigendum[]
+  previousYearPapers PreviousYearPaper[]
+  savedBy            SavedOpportunity[]
+  correctionReports  CorrectionReport[]
 
   @@index([authorityId, noticeNumber, noticeYear])
   @@index([publicationStatus, lifecycleStatus, publishedAt])
@@ -317,6 +331,7 @@ model User {
   alertPreferences     AlertPreference[]
   notifications        Notification[]
   auditLogs            AuditLog[]
+  createdCampaigns     AdCampaign[]
 
   @@map("users")
 }
@@ -417,4 +432,45 @@ model CorrectionReport {
 
   @@index([status, createdAt])
   @@map("correction_reports")
+}
+
+model PreviousYearPaper {
+  id               String           @id @default(uuid()) @db.Uuid
+  opportunityId    String           @map("opportunity_id") @db.Uuid
+  year             Int
+  title            String
+  paperUrl         String           @map("paper_url")
+  sourceTitle      String?          @map("source_title")
+  confidenceStatus ConfidenceStatus @default(NEEDS_REVIEW) @map("confidence_status")
+  createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@unique([opportunityId, year, title])
+  @@map("previous_year_papers")
+}
+
+model AdCampaign {
+  id             String            @id @default(uuid()) @db.Uuid
+  title          String
+  sponsorName    String            @map("sponsor_name")
+  description    String
+  ctaLabel       String            @default("Learn more") @map("cta_label")
+  destinationUrl String            @map("destination_url")
+  categoryTag    String            @default("Partner Resource") @map("category_tag")
+  targetCategory String?           @map("target_category")
+  placement      CampaignPlacement @default(HOMEPAGE_SPONSORED)
+  status         CampaignStatus    @default(DRAFT)
+  priority       Int               @default(0)
+  startsAt       DateTime?         @map("starts_at") @db.Timestamptz(6)
+  endsAt         DateTime?         @map("ends_at") @db.Timestamptz(6)
+  clickCount     Int               @default(0) @map("click_count")
+  createdById    String?           @map("created_by") @db.Uuid
+  createdAt      DateTime          @default(now()) @map("created_at") @db.Timestamptz(6)
+  updatedAt      DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
+
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([status, placement, priority])
+  @@map("ad_campaigns")
 }

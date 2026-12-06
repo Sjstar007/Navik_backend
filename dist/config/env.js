@@ -22,6 +22,9 @@ const envSchema = z.object({
     LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
     RATE_LIMIT_WINDOW_MS: z.coerce.number().int().positive().default(60_000),
     RATE_LIMIT_MAX: z.coerce.number().int().positive().default(120),
+    ADMIN_EMAIL: z.string().email().default('admin@navik.local'),
+    ADMIN_PASSWORD_HASH: z.string().optional(),
+    ADMIN_JWT_SECRET: z.string().min(16).optional(),
 });
 export function parseEnv(raw = process.env) {
     const parsed = envSchema.safeParse(raw);

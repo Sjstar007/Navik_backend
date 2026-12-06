@@ -143,8 +143,7 @@ function extractTextFromXmlNode(node: unknown): string {
   return '';
 }
 
-export async function readXlsxSheets(workbookPath: string): Promise<Map<string, string[][]>> {
-  const buffer = await fs.readFile(workbookPath);
+export async function readXlsxSheetsFromBuffer(buffer: Buffer): Promise<Map<string, string[][]>> {
   const zip = await JSZip.loadAsync(buffer);
   const parser = new XMLParser({
     ignoreAttributes: false,
@@ -237,6 +236,11 @@ export async function readXlsxSheets(workbookPath: string): Promise<Map<string, 
   }
 
   return sheets;
+}
+
+export async function readXlsxSheets(workbookPath: string): Promise<Map<string, string[][]>> {
+  const buffer = await fs.readFile(workbookPath);
+  return readXlsxSheetsFromBuffer(buffer);
 }
 
 export function getCell(row: string[], oneBasedCol: number): string {
