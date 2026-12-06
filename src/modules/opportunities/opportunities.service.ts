@@ -130,12 +130,16 @@ function buildOrderBy(
   sort: ListOpportunitiesQuery['sort'],
 ): Prisma.OpportunityOrderByWithRelationInput[] {
   if (sort === 'deadline') {
-    return [{ applicationCloseAt: { sort: 'asc', nulls: 'last' } }, { updatedAt: 'desc' }];
+    return [
+      { applicationCloseAt: { sort: 'asc', nulls: 'last' } },
+      { updatedAt: 'desc' },
+      { id: 'asc' },
+    ];
   }
   if (sort === 'published') {
-    return [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { updatedAt: 'desc' }];
+    return [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { updatedAt: 'desc' }, { id: 'asc' }];
   }
-  return [{ updatedAt: 'desc' }];
+  return [{ updatedAt: 'desc' }, { id: 'asc' }];
 }
 
 export async function listPublishedOpportunities(query: ListOpportunitiesQuery) {

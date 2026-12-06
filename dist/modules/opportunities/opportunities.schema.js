@@ -38,7 +38,7 @@ export const listOpportunitiesQuerySchema = z.object({
     qualification: z.string().trim().max(64).optional(),
     sort: z.enum(['updated', 'deadline', 'published']).default('updated'),
     page: z.coerce.number().int().min(1).max(1000).default(1),
-    pageSize: z.coerce.number().int().min(1).max(50).default(12),
+    pageSize: z.coerce.number().int().min(1).max(100).default(12),
 });
 export const opportunitySlugParamSchema = z.object({
     slug: z

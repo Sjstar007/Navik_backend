@@ -1,6 +1,23 @@
+import { Prisma } from '@prisma/client';
 import { ZodError } from 'zod';
 import { logger } from '../config/logger.js';
 import { AppError } from '../utils/errors.js';
+const DB_UNAVAILABLE_CODES = new Set(['P1000', 'P1001', 'P1002', 'P1017']);
+function isDatabaseConnectivityError(err) {
+    if (err instanceof Prisma.PrismaClientInitializationError)
+        return true;
+    if (err instanceof Prisma.PrismaClientKnownRequestError) {
+        return DB_UNAVAILABLE_CODES.has(err.code);
+    }
+    if (typeof err === 'object' && err !== null) {
+        const record = err;
+        if (record.name === 'PrismaClientInitializationError')
+            return true;
+        if (typeof record.code === 'string' && DB_UNAVAILABLE_CODES.has(record.code))
+            return true;
+    }
+    return false;
+}
 export function errorHandler(err, req, res, _next) {
     const requestId = typeof res.locals.requestId === 'string' ? res.locals.requestId : undefined;
     if (err instanceof AppError) {
@@ -31,6 +48,16 @@ export function errorHandler(err, req, res, _next) {
         method: req.method,
         path: req.originalUrl,
     }, 'Unhandled server error');
+    if (isDatabaseConnectivityError(err)) {
+        res.status(503).json({
+            error: {
+                code: 'DATABASE_UNAVAILABLE',
+                message: 'Database authentication or connection failed. Verify DATABASE_URL credentials in backend/.env and Supabase project status, then restart the backend.',
+                requestId,
+            },
+        });
+        return;
+    }
     res.status(500).json({
         error: {
             code: 'INTERNAL_SERVER_ERROR',

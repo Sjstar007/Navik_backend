@@ -6,9 +6,12 @@ import {
   addCorrigendum,
   addOpportunityEvent,
   addPreviousYearPaper,
+  bulkDeleteOpportunities,
   bulkPublishOpportunities,
+  bulkUpdateOpportunities,
   cloneOpportunityNextCycle,
   createAdminOpportunity,
+  deleteAdminOpportunity,
   deleteCorrigendum,
   deleteOpportunityEvent,
   deletePreviousYearPaper,
@@ -18,7 +21,9 @@ import {
   updateAdminOpportunity,
 } from './admin.opportunities.service.js';
 import {
+  bulkDeleteSchema,
   bulkPublishSchema,
+  bulkUpdateOpportunitySchema,
   corrParamsSchema,
   createCorrigendumSchema,
   createEventSchema,
@@ -106,6 +111,48 @@ adminOpportunitiesRouter.post(
     try {
       const { ids } = req.body as z.infer<typeof bulkPublishSchema>;
       const data = await bulkPublishOpportunities(ids, req.adminUser?.sub);
+      res.status(200).json({ data });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminOpportunitiesRouter.post(
+  '/opportunities/bulk-update',
+  validateRequest({ body: bulkUpdateOpportunitySchema }),
+  async (req: AuthenticatedAdminRequest, res, next) => {
+    try {
+      const body = req.body as z.infer<typeof bulkUpdateOpportunitySchema>;
+      const data = await bulkUpdateOpportunities(body, req.adminUser?.sub);
+      res.status(200).json({ data });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminOpportunitiesRouter.post(
+  '/opportunities/bulk-delete',
+  validateRequest({ body: bulkDeleteSchema }),
+  async (req: AuthenticatedAdminRequest, res, next) => {
+    try {
+      const { ids } = req.body as z.infer<typeof bulkDeleteSchema>;
+      const data = await bulkDeleteOpportunities(ids, req.adminUser?.sub);
+      res.status(200).json({ data });
+    } catch (err) {
+      next(err);
+    }
+  },
+);
+
+adminOpportunitiesRouter.delete(
+  '/opportunities/:id',
+  validateRequest({ params: uuidParamSchema }),
+  async (req: AuthenticatedAdminRequest, res, next) => {
+    try {
+      const { id } = req.params as z.infer<typeof uuidParamSchema>;
+      const data = await deleteAdminOpportunity(id, req.adminUser?.sub);
       res.status(200).json({ data });
     } catch (err) {
       next(err);

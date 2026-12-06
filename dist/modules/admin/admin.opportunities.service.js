@@ -64,6 +64,12 @@ export async function listAdminOpportunities(query) {
     const andConditions = [];
     if (query.publicationStatus) {
         andConditions.push({ publicationStatus: query.publicationStatus });
+        if (query.publicationStatus !== 'ARCHIVED') {
+            andConditions.push({ archivedAt: null });
+        }
+    }
+    else {
+        andConditions.push({ archivedAt: null });
     }
     if (query.lifecycleStatus) {
         andConditions.push({ lifecycleStatus: query.lifecycleStatus });
@@ -96,7 +102,7 @@ export async function listAdminOpportunities(query) {
             where,
             skip,
             take: query.pageSize,
-            orderBy: [{ updatedAt: 'desc' }],
+            orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
             include: {
                 authority: { select: { id: true, name: true, shortName: true, slug: true } },
                 _count: {
@@ -502,6 +508,189 @@ export async function bulkPublishOpportunities(ids, actorId) {
         });
     }
     return { publishedCount: publishedIds.length, publishedIds, skippedIds };
+}
+export async function bulkUpdateOpportunities(params, actorId) {
+    const { ids, fields, changeReason } = params;
+    if (fields.authorityId) {
+        const authExists = await prisma.authority.findUnique({
+            where: { id: fields.authorityId },
+            select: { id: true },
+        });
+        if (!authExists) {
+            throw createValidationError('Selected authority does not exist');
+        }
+    }
+    const candidates = await prisma.opportunity.findMany({
+        where: { id: { in: ids } },
+    });
+    const updatedIds = [];
+    const skipped = [];
+    const now = new Date();
+    for (const existing of candidates) {
+        const targetPubStatus = fields.publicationStatus ?? existing.publicationStatus;
+        const effectiveSourceUrl = fields.officialSourceUrl ?? existing.officialSourceUrl;
+        if (targetPubStatus === 'PUBLISHED') {
+            if (!effectiveSourceUrl || !effectiveSourceUrl.startsWith('http')) {
+                skipped.push({
+                    id: existing.id,
+                    title: existing.title,
+                    reason: 'Missing valid officialSourceUrl',
+                });
+                continue;
+            }
+            if (!existing.summary || existing.summary.trim().length < 10) {
+                skipped.push({
+                    id: existing.id,
+                    title: existing.title,
+                    reason: 'Missing summary (>= 10 chars)',
+                });
+                continue;
+            }
+        }
+        const nextConfidence = fields.confidenceStatus ?? existing.confidenceStatus;
+        const shouldStampVerified = targetPubStatus === 'PUBLISHED' && nextConfidence === 'VERIFIED' && !existing.humanVerifiedAt;
+        const updated = await prisma.$transaction(async (tx) => {
+            const row = await tx.opportunity.update({
+                where: { id: existing.id },
+                data: {
+                    publicationStatus: fields.publicationStatus,
+                    lifecycleStatus: fields.lifecycleStatus,
+                    confidenceStatus: fields.confidenceStatus,
+                    isTentative: fields.isTentative,
+                    category: fields.category ? fields.category.toLowerCase() : undefined,
+                    region: fields.region,
+                    opportunityType: fields.opportunityType,
+                    authorityId: fields.authorityId,
+                    feeSummary: fields.feeSummary,
+                    qualification: fields.qualification,
+                    eligibilitySummary: fields.eligibilitySummary,
+                    vacancySummary: fields.vacancySummary,
+                    ageSummary: fields.ageSummary,
+                    officialSourceUrl: fields.officialSourceUrl,
+                    officialActionUrl: fields.officialActionUrl,
+                    applicationOpenAt: fields.applicationOpenAt,
+                    applicationCloseAt: fields.applicationCloseAt,
+                    noticeYear: fields.noticeYear,
+                    publishedAt: targetPubStatus === 'PUBLISHED' && !existing.publishedAt ? now : existing.publishedAt,
+                    humanVerifiedAt: shouldStampVerified ? now : existing.humanVerifiedAt,
+                    verifiedById: shouldStampVerified ? (actorId ?? null) : existing.verifiedById,
+                    updatedById: actorId ?? null,
+                    archivedAt: fields.publicationStatus !== undefined
+                        ? fields.publicationStatus === 'ARCHIVED'
+                            ? (existing.archivedAt ?? now)
+                            : null
+                        : undefined,
+                },
+            });
+            const changedFields = [];
+            const prevValues = {};
+            const nextValues = {};
+            for (const key of TRACKED_VERSION_KEYS) {
+                const before = existing[key];
+                const after = row[key];
+                const beforeStr = before instanceof Date ? before.toISOString() : before;
+                const afterStr = after instanceof Date ? after.toISOString() : after;
+                if (beforeStr !== afterStr) {
+                    changedFields.push(key);
+                    prevValues[key] = beforeStr ?? null;
+                    nextValues[key] = afterStr ?? null;
+                }
+            }
+            if (changedFields.length > 0) {
+                const latestVersion = await tx.opportunityVersion.findFirst({
+                    where: { opportunityId: existing.id },
+                    orderBy: { versionNumber: 'desc' },
+                    select: { versionNumber: true },
+                });
+                await tx.opportunityVersion.create({
+                    data: {
+                        opportunityId: existing.id,
+                        versionNumber: (latestVersion?.versionNumber ?? 0) + 1,
+                        changedFieldsJson: changedFields,
+                        previousValuesJson: prevValues,
+                        newValuesJson: nextValues,
+                        changeReason: changeReason ?? 'Bulk edit via Admin Review Queue',
+                        actorId: actorId ?? null,
+                    },
+                });
+            }
+            return row;
+        });
+        updatedIds.push(updated.id);
+    }
+    if (updatedIds.length > 0) {
+        await prisma.auditLog.create({
+            data: {
+                actorId: actorId ?? null,
+                action: 'OPPORTUNITIES_BULK_UPDATED',
+                entityType: 'OPPORTUNITY',
+                entityId: updatedIds[0] ?? 'bulk',
+                safeMetadataJson: {
+                    updatedCount: updatedIds.length,
+                    skippedCount: skipped.length,
+                    fields: Object.keys(fields),
+                },
+            },
+        });
+    }
+    return {
+        updatedCount: updatedIds.length,
+        updatedIds,
+        skipped,
+    };
+}
+export async function deleteAdminOpportunity(id, actorId) {
+    const existing = await prisma.opportunity.findUnique({
+        where: { id },
+        select: { id: true, title: true, slug: true, publicationStatus: true },
+    });
+    if (!existing) {
+        throw createNotFoundError('Exam / opportunity not found');
+    }
+    await prisma.$transaction(async (tx) => {
+        await tx.opportunity.delete({ where: { id } });
+        await tx.auditLog.create({
+            data: {
+                actorId: actorId ?? null,
+                action: 'OPPORTUNITY_DELETED',
+                entityType: 'OPPORTUNITY',
+                entityId: id,
+                safeMetadataJson: {
+                    title: existing.title,
+                    slug: existing.slug,
+                    publicationStatus: existing.publicationStatus,
+                },
+            },
+        });
+    });
+    return { deleted: true, id: existing.id, title: existing.title };
+}
+export async function bulkDeleteOpportunities(ids, actorId) {
+    const existing = await prisma.opportunity.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, title: true, slug: true },
+    });
+    if (existing.length === 0) {
+        return { deletedCount: 0, deletedIds: [] };
+    }
+    const deletedIds = existing.map((e) => e.id);
+    await prisma.$transaction(async (tx) => {
+        await tx.opportunity.deleteMany({ where: { id: { in: deletedIds } } });
+        await tx.auditLog.create({
+            data: {
+                actorId: actorId ?? null,
+                action: 'OPPORTUNITIES_BULK_DELETED',
+                entityType: 'OPPORTUNITY',
+                entityId: deletedIds[0] ?? 'bulk',
+                safeMetadataJson: {
+                    count: deletedIds.length,
+                    ids: deletedIds,
+                    titles: existing.slice(0, 10).map((e) => e.title),
+                },
+            },
+        });
+    });
+    return { deletedCount: deletedIds.length, deletedIds };
 }
 export async function addPreviousYearPaper(opportunityId, body, actorId) {
     const opp = await prisma.opportunity.findUnique({

@@ -107,7 +107,40 @@ export const upsertOpportunitySchema = z.object({
 export const updateOpportunitySchema = upsertOpportunitySchema.partial();
 
 export const bulkPublishSchema = z.object({
-  ids: z.array(z.string().uuid()).min(1).max(50),
+  ids: z.array(z.string().uuid()).min(1).max(100),
+});
+
+export const bulkDeleteSchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(100),
+});
+
+export const bulkUpdateOpportunitySchema = z.object({
+  ids: z.array(z.string().uuid()).min(1).max(100),
+  fields: z
+    .object({
+      publicationStatus: z.nativeEnum(PublicationStatus).optional(),
+      lifecycleStatus: z.nativeEnum(LifecycleStatus).optional(),
+      confidenceStatus: z.nativeEnum(ConfidenceStatus).optional(),
+      isTentative: z.boolean().optional(),
+      category: z.string().trim().min(1).max(64).optional(),
+      region: z.string().trim().min(1).max(64).optional(),
+      opportunityType: z.nativeEnum(OpportunityType).optional(),
+      authorityId: z.string().uuid().optional(),
+      feeSummary: optionalTrimmedString,
+      qualification: optionalTrimmedString,
+      eligibilitySummary: optionalTrimmedString,
+      vacancySummary: optionalTrimmedString,
+      ageSummary: optionalTrimmedString,
+      officialSourceUrl: safeHttpUrlSchema.optional(),
+      officialActionUrl: optionalSafeUrlSchema,
+      applicationOpenAt: optionalIsoDateSchema,
+      applicationCloseAt: optionalIsoDateSchema,
+      noticeYear: z.coerce.number().int().min(2000).max(2040).nullable().optional(),
+    })
+    .refine((f) => Object.keys(f).length > 0, {
+      message: 'Select at least one field to update.',
+    }),
+  changeReason: z.string().trim().max(300).optional(),
 });
 
 export const createPaperSchema = z.object({

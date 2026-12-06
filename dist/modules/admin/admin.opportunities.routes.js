@@ -1,7 +1,7 @@
 import { Router } from 'express';
 import { validateRequest } from '../../middleware/validate.js';
-import { addCorrigendum, addOpportunityEvent, addPreviousYearPaper, bulkPublishOpportunities, cloneOpportunityNextCycle, createAdminOpportunity, deleteCorrigendum, deleteOpportunityEvent, deletePreviousYearPaper, getAdminOpportunityById, getAdminOverviewStats, listAdminOpportunities, updateAdminOpportunity, } from './admin.opportunities.service.js';
-import { bulkPublishSchema, corrParamsSchema, createCorrigendumSchema, createEventSchema, createPaperSchema, eventParamsSchema, listAdminOpportunitiesSchema, paperParamsSchema, updateOpportunitySchema, upsertOpportunitySchema, uuidParamSchema, } from './admin.schema.js';
+import { addCorrigendum, addOpportunityEvent, addPreviousYearPaper, bulkDeleteOpportunities, bulkPublishOpportunities, bulkUpdateOpportunities, cloneOpportunityNextCycle, createAdminOpportunity, deleteAdminOpportunity, deleteCorrigendum, deleteOpportunityEvent, deletePreviousYearPaper, getAdminOpportunityById, getAdminOverviewStats, listAdminOpportunities, updateAdminOpportunity, } from './admin.opportunities.service.js';
+import { bulkDeleteSchema, bulkPublishSchema, bulkUpdateOpportunitySchema, corrParamsSchema, createCorrigendumSchema, createEventSchema, createPaperSchema, eventParamsSchema, listAdminOpportunitiesSchema, paperParamsSchema, updateOpportunitySchema, upsertOpportunitySchema, uuidParamSchema, } from './admin.schema.js';
 export const adminOpportunitiesRouter = Router();
 adminOpportunitiesRouter.get('/overview', async (_req, res, next) => {
     try {
@@ -57,6 +57,36 @@ adminOpportunitiesRouter.post('/opportunities/bulk-publish', validateRequest({ b
     try {
         const { ids } = req.body;
         const data = await bulkPublishOpportunities(ids, req.adminUser?.sub);
+        res.status(200).json({ data });
+    }
+    catch (err) {
+        next(err);
+    }
+});
+adminOpportunitiesRouter.post('/opportunities/bulk-update', validateRequest({ body: bulkUpdateOpportunitySchema }), async (req, res, next) => {
+    try {
+        const body = req.body;
+        const data = await bulkUpdateOpportunities(body, req.adminUser?.sub);
+        res.status(200).json({ data });
+    }
+    catch (err) {
+        next(err);
+    }
+});
+adminOpportunitiesRouter.post('/opportunities/bulk-delete', validateRequest({ body: bulkDeleteSchema }), async (req, res, next) => {
+    try {
+        const { ids } = req.body;
+        const data = await bulkDeleteOpportunities(ids, req.adminUser?.sub);
+        res.status(200).json({ data });
+    }
+    catch (err) {
+        next(err);
+    }
+});
+adminOpportunitiesRouter.delete('/opportunities/:id', validateRequest({ params: uuidParamSchema }), async (req, res, next) => {
+    try {
+        const { id } = req.params;
+        const data = await deleteAdminOpportunity(id, req.adminUser?.sub);
         res.status(200).json({ data });
     }
     catch (err) {

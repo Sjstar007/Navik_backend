@@ -10,6 +10,7 @@ const mockPrisma = vi.hoisted(() => ({
   },
   authority: {
     findFirst: vi.fn(),
+    findUnique: vi.fn(),
     upsert: vi.fn(),
   },
   opportunity: {
@@ -19,6 +20,8 @@ const mockPrisma = vi.hoisted(() => ({
     count: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+    delete: vi.fn(),
+    deleteMany: vi.fn(),
   },
   opportunityVersion: {
     findFirst: vi.fn(),
@@ -29,6 +32,10 @@ const mockPrisma = vi.hoisted(() => ({
   },
   previousYearPaper: {
     upsert: vi.fn(),
+  },
+  sourceEndpoint: {
+    findMany: vi.fn(),
+    count: vi.fn(),
   },
   adCampaign: {
     findMany: vi.fn(),
@@ -358,5 +365,218 @@ describe('Admin Auth, CSV Parser, Campaigns & Protected Admin APIs', () => {
       }),
     );
     expect(mockPrisma.previousYearPaper.upsert).toHaveBeenCalledTimes(1);
+  });
+
+  it('paginates review queue and admin sources deterministically with totalPages', async () => {
+    const token = signAdminToken({
+      sub: '00000000-0000-4000-8000-000000000010',
+      email: 'admin@navik.local',
+      role: 'ADMIN',
+    });
+
+    mockPrisma.opportunity.findMany.mockResolvedValueOnce([]);
+    mockPrisma.opportunity.count.mockResolvedValueOnce(112);
+
+    const queueRes = await request(app)
+      .get('/api/v1/admin/opportunities?publicationStatus=NEEDS_REVIEW&page=2&pageSize=20')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(queueRes.status).toBe(200);
+    expect(queueRes.body.data).toMatchObject({
+      total: 112,
+      page: 2,
+      pageSize: 20,
+      totalPages: 6,
+    });
+    expect(mockPrisma.opportunity.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        skip: 20,
+        take: 20,
+        orderBy: [{ updatedAt: 'desc' }, { id: 'asc' }],
+      }),
+    );
+
+    mockPrisma.sourceEndpoint.findMany.mockResolvedValueOnce([]);
+    mockPrisma.sourceEndpoint.count.mockResolvedValueOnce(91);
+
+    const srcRes = await request(app)
+      .get('/api/v1/admin/sources?page=2&pageSize=15')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(srcRes.status).toBe(200);
+    expect(srcRes.body.data).toMatchObject({
+      total: 91,
+      page: 2,
+      pageSize: 15,
+      totalPages: 7,
+    });
+  });
+
+  it('supports single DELETE, bulk-delete, and bulk-update with publish gate and audit trail', async () => {
+    const token = signAdminToken({
+      sub: '00000000-0000-4000-8000-000000000010',
+      email: 'admin@navik.local',
+      role: 'ADMIN',
+    });
+
+    const id1 = '11111111-1111-4111-8111-111111111111';
+    const id2 = '22222222-2222-4222-8222-222222222222';
+
+    mockPrisma.$transaction.mockImplementation(async (arg: unknown) => {
+      if (typeof arg === 'function') {
+        return (arg as (tx: typeof mockPrisma) => Promise<unknown>)(mockPrisma);
+      }
+      return Promise.all(arg as Promise<unknown>[]);
+    });
+
+    // 1. Single DELETE
+    mockPrisma.opportunity.findUnique.mockResolvedValueOnce({
+      id: id1,
+      title: 'Junk Draft Exam',
+      slug: 'junk-draft-exam',
+      publicationStatus: 'NEEDS_REVIEW',
+    });
+    mockPrisma.opportunity.delete.mockResolvedValueOnce({ id: id1 });
+    mockPrisma.auditLog.create.mockResolvedValueOnce({ id: 'log-del-1' });
+
+    const delRes = await request(app)
+      .delete(`/api/v1/admin/opportunities/${id1}`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(delRes.status).toBe(200);
+    expect(delRes.body.data).toMatchObject({ deleted: true, id: id1 });
+
+    // 2. Bulk Delete
+    mockPrisma.opportunity.findMany.mockResolvedValueOnce([
+      { id: id1, title: 'Exam A', slug: 'exam-a' },
+      { id: id2, title: 'Exam B', slug: 'exam-b' },
+    ]);
+    mockPrisma.opportunity.deleteMany.mockResolvedValueOnce({ count: 2 });
+    mockPrisma.auditLog.create.mockResolvedValueOnce({ id: 'log-del-bulk' });
+
+    const bulkDelRes = await request(app)
+      .post('/api/v1/admin/opportunities/bulk-delete')
+      .set('Authorization', `Bearer ${token}`)
+      .send({ ids: [id1, id2] });
+
+    expect(bulkDelRes.status).toBe(200);
+    expect(bulkDelRes.body.data).toEqual({ deletedCount: 2, deletedIds: [id1, id2] });
+
+    // 3. Bulk Update (one valid item published + one item missing summary skipped by publish gate)
+    mockPrisma.opportunity.findMany.mockResolvedValueOnce([
+      {
+        id: id1,
+        title: 'Ready Exam',
+        category: 'exams',
+        opportunityType: 'EXAM',
+        region: 'Bihar',
+        noticeNumber: null,
+        qualification: null,
+        summary: 'Valid plain-language summary text.',
+        eligibilitySummary: null,
+        feeSummary: null,
+        vacancySummary: null,
+        ageSummary: null,
+        officialSourceUrl: 'https://bpsc.bihar.gov.in/',
+        officialActionUrl: null,
+        publicationStatus: 'NEEDS_REVIEW',
+        lifecycleStatus: 'NOTIFIED',
+        confidenceStatus: 'NEEDS_REVIEW',
+        applicationOpenAt: null,
+        applicationCloseAt: null,
+        publishedAt: null,
+        humanVerifiedAt: null,
+        verifiedById: null,
+        archivedAt: null,
+      },
+      {
+        id: id2,
+        title: 'Incomplete Exam',
+        category: 'exams',
+        opportunityType: 'EXAM',
+        region: 'Bihar',
+        noticeNumber: null,
+        qualification: null,
+        summary: 'Short',
+        eligibilitySummary: null,
+        feeSummary: null,
+        vacancySummary: null,
+        ageSummary: null,
+        officialSourceUrl: 'https://bpsc.bihar.gov.in/',
+        officialActionUrl: null,
+        publicationStatus: 'NEEDS_REVIEW',
+        lifecycleStatus: 'NOTIFIED',
+        confidenceStatus: 'NEEDS_REVIEW',
+        applicationOpenAt: null,
+        applicationCloseAt: null,
+        publishedAt: null,
+        humanVerifiedAt: null,
+        verifiedById: null,
+        archivedAt: null,
+      },
+    ]);
+    mockPrisma.opportunity.update.mockResolvedValueOnce({
+      id: id1,
+      title: 'Ready Exam',
+      category: 'bihar',
+      opportunityType: 'EXAM',
+      region: 'Bihar',
+      noticeNumber: null,
+      qualification: null,
+      summary: 'Valid plain-language summary text.',
+      eligibilitySummary: null,
+      feeSummary: 'Rs 600',
+      vacancySummary: null,
+      ageSummary: null,
+      officialSourceUrl: 'https://bpsc.bihar.gov.in/',
+      officialActionUrl: null,
+      publicationStatus: 'PUBLISHED',
+      lifecycleStatus: 'NOTIFIED',
+      confidenceStatus: 'NEEDS_REVIEW',
+      applicationOpenAt: null,
+      applicationCloseAt: null,
+    });
+    mockPrisma.opportunityVersion.findFirst.mockResolvedValueOnce({ versionNumber: 1 });
+    mockPrisma.opportunityVersion.create.mockResolvedValueOnce({ id: 'ver-2' });
+    mockPrisma.auditLog.create.mockResolvedValueOnce({ id: 'log-upd-bulk' });
+
+    const bulkUpdRes = await request(app)
+      .post('/api/v1/admin/opportunities/bulk-update')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        ids: [id1, id2],
+        fields: {
+          publicationStatus: 'PUBLISHED',
+          category: 'bihar',
+          feeSummary: 'Rs 600',
+        },
+        changeReason: 'Verified Bihar exam batch',
+      });
+
+    expect(bulkUpdRes.status).toBe(200);
+    expect(bulkUpdRes.body.data.updatedCount).toBe(1);
+    expect(bulkUpdRes.body.data.updatedIds).toEqual([id1]);
+    expect(bulkUpdRes.body.data.skipped).toEqual([
+      expect.objectContaining({ id: id2, reason: 'Missing summary (>= 10 chars)' }),
+    ]);
+  });
+
+  it('surfaces 503 DATABASE_UNAVAILABLE clearly on login when DB credentials fail', async () => {
+    env.ADMIN_EMAIL = 'admin@navik.local';
+    env.ADMIN_PASSWORD_HASH = hashAdminPassword('SecretTest#99');
+
+    mockPrisma.user.upsert.mockRejectedValueOnce({
+      name: 'PrismaClientInitializationError',
+      code: 'P1000',
+      message: 'Authentication failed against database server',
+    });
+
+    const res = await request(app)
+      .post('/api/v1/admin/auth/login')
+      .send({ email: 'admin@navik.local', password: 'SecretTest#99' });
+
+    expect(res.status).toBe(503);
+    expect(res.body.error.code).toBe('DATABASE_UNAVAILABLE');
+    expect(res.body.error.message).toMatch(/Verify DATABASE_URL/i);
   });
 });

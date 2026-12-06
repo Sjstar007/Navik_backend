@@ -53,7 +53,11 @@ eventsRouter.get(
       const [rows, total] = await Promise.all([
         prisma.opportunityEvent.findMany({
           where,
-          orderBy: [{ eventAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'desc' }],
+          orderBy: [
+            { eventAt: { sort: 'asc', nulls: 'last' } },
+            { createdAt: 'desc' },
+            { id: 'asc' },
+          ],
           skip,
           take: query.pageSize,
           include: {
