@@ -31,12 +31,21 @@ export const LIFECYCLE_STATUSES = [
   'NEEDS_REVIEW',
 ] as const;
 
+export const HOME_CATEGORIES = [
+  'psc-central',
+  'entrance-board',
+  'police',
+  'teaching-health',
+] as const;
+
 export const listOpportunitiesQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
   category: z.string().trim().max(64).optional(),
+  homeCategory: z.enum(HOME_CATEGORIES).optional(),
   authority: z.string().trim().max(64).optional(),
   region: z.string().trim().max(64).optional(),
   type: z.enum(OPPORTUNITY_TYPES).optional(),
+  excludeTypes: z.string().trim().max(160).optional(),
   status: z.enum(LIFECYCLE_STATUSES).optional(),
   qualification: z.string().trim().max(64).optional(),
   sort: z.enum(['updated', 'deadline', 'published']).default('updated'),

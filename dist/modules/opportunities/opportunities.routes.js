@@ -1,8 +1,17 @@
 import { Router } from 'express';
 import { validateRequest } from '../../middleware/validate.js';
 import { listOpportunitiesQuerySchema, opportunitySlugParamSchema, } from './opportunities.schema.js';
-import { getPublishedOpportunityBySlug, listPublishedOpportunities, } from './opportunities.service.js';
+import { getPublishedHomeSummary, getPublishedOpportunityBySlug, listPublishedOpportunities, } from './opportunities.service.js';
 export const opportunitiesRouter = Router();
+opportunitiesRouter.get('/opportunities/summary', async (_req, res, next) => {
+    try {
+        const summary = await getPublishedHomeSummary();
+        res.status(200).json({ data: summary });
+    }
+    catch (error) {
+        next(error);
+    }
+});
 opportunitiesRouter.get('/opportunities', validateRequest({ query: listOpportunitiesQuerySchema }), async (req, res, next) => {
     try {
         const query = req.query;

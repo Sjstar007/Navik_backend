@@ -28,6 +28,7 @@ authoritiesRouter.get('/authorities', async (_req, res, next) => {
         officialDomain: true,
         region: true,
         description: true,
+        updatedAt: true,
         _count: {
           select: {
             opportunities: {
@@ -51,6 +52,7 @@ authoritiesRouter.get('/authorities', async (_req, res, next) => {
       region: row.region,
       description: row.description ?? `${row.name} official portal.`,
       publishedCount: row._count.opportunities,
+      updatedAt: row.updatedAt?.toISOString() ?? null,
     }));
 
     res.status(200).json({ data: items });
