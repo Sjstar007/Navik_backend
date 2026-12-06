@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client';
 import { prisma } from '../../db/prisma.js';
 import { createNotFoundError, createValidationError } from '../../utils/errors.js';
+import { buildTokenSearchWhere } from '../../utils/searchTokens.js';
 import type { z } from 'zod';
 import type {
   bulkUpdateOpportunitySchema,
@@ -114,17 +115,16 @@ export async function listAdminOpportunities(query: z.infer<typeof listAdminOppo
   if (query.missingFee) {
     andConditions.push({ OR: [{ feeSummary: null }, { feeSummary: '' }] });
   }
-  if (query.q) {
-    const q = query.q.trim();
+  if (query.expiredOnly) {
     andConditions.push({
-      OR: [
-        { title: { contains: q, mode: 'insensitive' } },
-        { slug: { contains: q, mode: 'insensitive' } },
-        { externalId: { contains: q, mode: 'insensitive' } },
-        { noticeNumber: { contains: q, mode: 'insensitive' } },
-        { authority: { name: { contains: q, mode: 'insensitive' } } },
-      ],
+      applicationCloseAt: { lt: new Date() },
+      lifecycleStatus: {
+        notIn: ['APPLICATION_CLOSED', 'EXPIRED', 'CANCELLED', 'RESULT_DECLARED', 'REVISED_RESULT'],
+      },
     });
+  }
+  if (query.q) {
+    andConditions.push(...buildTokenSearchWhere(query.q, { includeAdminFields: true }));
   }
 
   const where: Prisma.OpportunityWhereInput =

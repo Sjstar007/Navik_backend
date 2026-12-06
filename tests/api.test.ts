@@ -61,6 +61,35 @@ describe('Phase 1 Public API Endpoints & Security Gates', () => {
     );
   });
 
+  it('uses word-boundary matching for short tokens like RAS so Maharashtra is not matched', () => {
+    const where = buildPublicOpportunityWhere({
+      q: 'RAS',
+      sort: 'updated',
+      page: 1,
+      pageSize: 12,
+    });
+
+    const serialized = JSON.stringify(where);
+    expect(serialized).toContain('rajasthan administrative service');
+    expect(serialized).not.toContain('{"title":{"contains":"ras","mode":"insensitive"}}');
+    expect(serialized).toContain('{"title":{"contains":"(ras)","mode":"insensitive"}}');
+  });
+
+  it('GET /api/v1/regions returns sorted distinct published regions', async () => {
+    mockPrisma.opportunity.groupBy.mockResolvedValueOnce([
+      { region: 'Rajasthan', _count: { _all: 21 } },
+      { region: 'All India', _count: { _all: 90 } },
+    ]);
+
+    const res = await request(app).get('/api/v1/regions');
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual([
+      { name: 'All India', publishedCount: 90 },
+      { name: 'Rajasthan', publishedCount: 21 },
+    ]);
+  });
+
   it('GET /api/v1/opportunities returns paginated published opportunities', async () => {
     mockPrisma.opportunity.findMany.mockResolvedValueOnce([
       {

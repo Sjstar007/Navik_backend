@@ -54,7 +54,7 @@ campaignsRouter.get('/campaigns', validateRequest({ query: listPublicCampaignsSc
                 categoryTag: row.categoryTag,
                 targetCategory: row.targetCategory,
                 placement: row.placement,
-                disclosure: 'Sponsored placement — does not affect Navik verification or exam ranking.',
+                disclosure: 'Sponsored placement — does not affect AvsarPath verification or exam ranking.',
             })),
         });
     }

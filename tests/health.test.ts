@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { parseEnv } from '../src/config/env.js';
 
-describe('Navik Backend Foundation', () => {
+describe('AvsarPath Backend Foundation', () => {
   const app = createApp();
 
   it('returns 200 OK on GET /health with service metadata', async () => {
@@ -13,7 +13,7 @@ describe('Navik Backend Foundation', () => {
     expect(res.headers['x-request-id']).toBeTruthy();
     expect(res.body.data).toMatchObject({
       status: 'ok',
-      service: 'Navik',
+      service: 'AvsarPath',
       timezone: 'Asia/Kolkata',
     });
   });
@@ -23,7 +23,7 @@ describe('Navik Backend Foundation', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.data).toMatchObject({
-      name: 'Navik',
+      name: 'AvsarPath',
       apiVersion: 'v1',
       timezone: 'Asia/Kolkata',
     });
@@ -34,7 +34,7 @@ describe('Navik Backend Foundation', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.openapi).toBe('3.1.0');
-    expect(res.body.info.title).toContain('Navik');
+    expect(res.body.info.title).toContain('AvsarPath');
   });
 
   it('returns consistent 404 error envelope for unknown routes', async () => {
@@ -49,7 +49,7 @@ describe('Navik Backend Foundation', () => {
 
   it('validates environment defaults cleanly', () => {
     const parsed = parseEnv({});
-    expect(parsed.APP_NAME).toBe('Navik');
+    expect(parsed.APP_NAME).toBe('AvsarPath');
     expect(parsed.APP_TIMEZONE).toBe('Asia/Kolkata');
     expect(parsed.PORT).toBe(4000);
   });

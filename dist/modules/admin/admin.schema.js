@@ -46,6 +46,10 @@ export const listAdminOpportunitiesSchema = z.object({
         .enum(['true', 'false'])
         .optional()
         .transform((v) => v === 'true'),
+    expiredOnly: z
+        .enum(['true', 'false'])
+        .optional()
+        .transform((v) => v === 'true'),
     page: z.coerce.number().int().min(1).max(1000).default(1),
     pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });

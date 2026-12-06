@@ -2,26 +2,8 @@ import type { Prisma } from '@prisma/client';
 import { env } from '../../config/env.js';
 import { prisma } from '../../db/prisma.js';
 import { createNotFoundError } from '../../utils/errors.js';
+import { buildTokenSearchWhere } from '../../utils/searchTokens.js';
 import type { ListOpportunitiesQuery } from './opportunities.schema.js';
-
-const ABBREVIATION_EXPANSIONS: Record<string, string[]> = {
-  cgl: ['combined graduate level', 'ssc'],
-  ibps: ['institute of banking personnel selection', 'banking'],
-  sbi: ['state bank of india', 'banking'],
-  rrb: ['railway recruitment', 'railways', 'ntpc'],
-  rpsc: ['rajasthan public service commission', 'rajasthan'],
-  hssc: ['haryana staff selection commission', 'haryana'],
-  nsp: ['national scholarship portal', 'scholarship'],
-};
-
-function expandSearchTokens(rawQuery: string): string[][] {
-  const tokens = rawQuery.trim().toLowerCase().split(/\s+/).filter(Boolean).slice(0, 6);
-
-  return tokens.map((token) => {
-    const expansions = ABBREVIATION_EXPANSIONS[token] ?? [];
-    return [token, ...expansions];
-  });
-}
 
 function deriveImportantDate(opp: {
   applicationCloseAt: Date | null;
@@ -106,24 +88,7 @@ export function buildPublicOpportunityWhere(
   }
 
   if (query.q) {
-    const tokenGroups = expandSearchTokens(query.q);
-    for (const group of tokenGroups) {
-      if (group[0] === 'ssc') {
-        andConditions.push({ authority: { slug: { equals: 'ssc', mode: 'insensitive' } } });
-        continue;
-      }
-      andConditions.push({
-        OR: group.flatMap((term) => [
-          { title: { contains: term, mode: 'insensitive' } },
-          { summary: { contains: term, mode: 'insensitive' } },
-          { noticeNumber: { contains: term, mode: 'insensitive' } },
-          { qualification: { contains: term, mode: 'insensitive' } },
-          { category: { contains: term, mode: 'insensitive' } },
-          { authority: { name: { contains: term, mode: 'insensitive' } } },
-          { authority: { slug: { contains: term, mode: 'insensitive' } } },
-        ]),
-      });
-    }
+    andConditions.push(...buildTokenSearchWhere(query.q));
   }
 
   return { AND: andConditions };

@@ -6,7 +6,7 @@ export const adminImportRouter = Router();
 adminImportRouter.get('/import/template.csv', (_req, res) => {
     const csv = buildCsvTemplate();
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="navik-exam-import-template.csv"');
+    res.setHeader('Content-Disposition', 'attachment; filename="avsarpath-exam-import-template.csv"');
     res.status(200).send(csv);
 });
 adminImportRouter.post('/import/preview', validateRequest({ body: importPayloadSchema }), async (req, res, next) => {

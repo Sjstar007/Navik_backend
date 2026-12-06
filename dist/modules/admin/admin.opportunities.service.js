@@ -1,5 +1,6 @@
 import { prisma } from '../../db/prisma.js';
 import { createNotFoundError, createValidationError } from '../../utils/errors.js';
+import { buildTokenSearchWhere } from '../../utils/searchTokens.js';
 function slugify(input) {
     return input
         .toLowerCase()
@@ -83,17 +84,16 @@ export async function listAdminOpportunities(query) {
     if (query.missingFee) {
         andConditions.push({ OR: [{ feeSummary: null }, { feeSummary: '' }] });
     }
-    if (query.q) {
-        const q = query.q.trim();
+    if (query.expiredOnly) {
         andConditions.push({
-            OR: [
-                { title: { contains: q, mode: 'insensitive' } },
-                { slug: { contains: q, mode: 'insensitive' } },
-                { externalId: { contains: q, mode: 'insensitive' } },
-                { noticeNumber: { contains: q, mode: 'insensitive' } },
-                { authority: { name: { contains: q, mode: 'insensitive' } } },
-            ],
+            applicationCloseAt: { lt: new Date() },
+            lifecycleStatus: {
+                notIn: ['APPLICATION_CLOSED', 'EXPIRED', 'CANCELLED', 'RESULT_DECLARED', 'REVISED_RESULT'],
+            },
         });
+    }
+    if (query.q) {
+        andConditions.push(...buildTokenSearchWhere(query.q, { includeAdminFields: true }));
     }
     const where = andConditions.length > 0 ? { AND: andConditions } : {};
     const skip = (query.page - 1) * query.pageSize;

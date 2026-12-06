@@ -579,4 +579,26 @@ describe('Admin Auth, CSV Parser, Campaigns & Protected Admin APIs', () => {
     expect(res.body.error.code).toBe('DATABASE_UNAVAILABLE');
     expect(res.body.error.message).toMatch(/Verify DATABASE_URL/i);
   });
+
+  it('tokenizes multi-word admin search ("SBI PO") and supports expiredOnly filter', async () => {
+    const token = signAdminToken({
+      sub: '00000000-0000-4000-8000-000000000010',
+      email: 'admin@navik.local',
+      role: 'ADMIN',
+    });
+    mockPrisma.opportunity.findMany.mockResolvedValueOnce([]);
+    mockPrisma.opportunity.count.mockResolvedValueOnce(0);
+
+    const res = await request(app)
+      .get('/api/v1/admin/opportunities?q=SBI%20PO&expiredOnly=true')
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(res.status).toBe(200);
+    const findArgs = mockPrisma.opportunity.findMany.mock.calls[0]?.[0];
+    const serializedWhere = JSON.stringify(findArgs?.where);
+    expect(serializedWhere).toContain('state bank of india');
+    expect(serializedWhere).toContain('probationary officer');
+    expect(serializedWhere).toContain('applicationCloseAt');
+    expect(serializedWhere).toContain('APPLICATION_CLOSED');
+  });
 });

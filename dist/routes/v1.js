@@ -34,7 +34,7 @@ v1Router.get('/openapi.json', (_req, res) => {
         info: {
             title: `${env.APP_NAME} Public API`,
             version: '1.0.0',
-            description: 'Phase 1 public discovery API for Navik. Only PUBLISHED and non-archived opportunities are exposed.',
+            description: 'Phase 1 public discovery API for AvsarPath. Only PUBLISHED and non-archived opportunities are exposed.',
         },
         servers: [{ url: '/api/v1' }],
         paths: {
