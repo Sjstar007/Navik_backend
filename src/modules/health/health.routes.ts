@@ -43,9 +43,7 @@ healthRouter.get('/ready', async (_req, res) => {
       error: {
         code: 'SERVICE_UNAVAILABLE',
         message: 'Database readiness check failed',
-        ...(env.NODE_ENV === 'development'
-          ? { details: { databaseCode, databaseReason } }
-          : {}),
+        ...(env.NODE_ENV === 'development' ? { details: { databaseCode, databaseReason } } : {}),
       },
     });
   }
