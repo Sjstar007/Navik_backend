@@ -8,6 +8,10 @@ const mockPrisma = vi.hoisted(() => ({
   user: {
     upsert: vi.fn(),
   },
+  authority: {
+    findFirst: vi.fn(),
+    upsert: vi.fn(),
+  },
   opportunity: {
     findMany: vi.fn(),
     findFirst: vi.fn(),
@@ -15,6 +19,16 @@ const mockPrisma = vi.hoisted(() => ({
     count: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
+  },
+  opportunityVersion: {
+    findFirst: vi.fn(),
+    create: vi.fn(),
+  },
+  opportunityEvent: {
+    upsert: vi.fn(),
+  },
+  previousYearPaper: {
+    upsert: vi.fn(),
   },
   adCampaign: {
     findMany: vi.fn(),
@@ -212,6 +226,137 @@ describe('Admin Auth, CSV Parser, Campaigns & Protected Admin APIs', () => {
       error: 1,
     });
     expect(res.body.data.rows[0].targetStatus).toBe('NEEDS_REVIEW');
+    expect(res.body.data.rows[0].category).toBe('psc-central');
     expect(res.body.data.rows[1].action).toBe('ERROR');
+  });
+
+  it('prevents PUBLISHED demotion, diffs all fields, handles DD/MM/YYYY + PYQ_2021-2025 + exam_date', async () => {
+    const token = signAdminToken({
+      sub: '00000000-0000-4000-8000-000000000010',
+      email: 'admin@navik.local',
+      role: 'ADMIN',
+    });
+
+    mockPrisma.opportunity.findMany.mockResolvedValueOnce([
+      {
+        id: 'opp-existing-1',
+        externalId: 'BPSC-71',
+        slug: 'bpsc-71-bpsc-71st-cce',
+        title: 'BPSC 71st CCE',
+        category: 'bihar',
+        opportunityType: 'EXAM',
+        region: 'Bihar',
+        noticeNumber: 'Advt. 01/2026',
+        noticeYear: 2026,
+        qualification: 'Graduation',
+        summary: 'Old summary',
+        eligibilitySummary: 'Graduation',
+        feeSummary: 'Rs 600',
+        vacancySummary: '350',
+        ageSummary: '21-37',
+        officialSourceUrl: 'https://bpsc.bihar.gov.in/',
+        officialActionUrl: 'https://bpsconline.bihar.gov.in/',
+        applicationOpenAt: new Date('2026-04-30T18:30:00.000Z'),
+        applicationCloseAt: new Date('2026-05-30T18:29:59.999Z'),
+        publicationStatus: 'PUBLISHED',
+        lifecycleStatus: 'APPLICATION_OPEN',
+        confidenceStatus: 'VERIFIED',
+        isTentative: false,
+        publishedAt: new Date('2026-05-01T00:00:00.000Z'),
+        humanVerifiedAt: new Date('2026-05-01T00:00:00.000Z'),
+        authority: { slug: 'bpsc', name: 'Bihar Public Service Commission (BPSC)' },
+      },
+    ]);
+
+    const csvText = [
+      'external_id,title,authority,category,region,application_start,application_end,exam_date,fee,official_notice_url,verification_status,summary,PYQ_2021,PYQ_2025',
+      'BPSC-71,BPSC 71st CCE,Bihar Public Service Commission (BPSC),Govt jobs,Bihar,01/05/2026,15/06/2026,20/08/2026,Rs 600,https://bpsc.bihar.gov.in/,Partially verified,Updated summary details,https://bpsc.bihar.gov.in/pyq2021.pdf,https://bpsc.bihar.gov.in/pyq2025.pdf',
+      'NEW-1,New Exam Invalid Window,SSC,Govt jobs,All India,2026-06-10,2026-06-01,,Rs 100,https://ssc.gov.in/,Verified,Invalid window,,',
+      'NEW-2,New Exam Multi Row,SSC,Govt jobs,All India,2026-06-01,2026-06-30,,Rs 100,https://ssc.gov.in/,Verified,First row,,https://ssc.gov.in/2025.pdf',
+      'NEW-2,New Exam Multi Row,SSC,Govt jobs,All India,,,,,https://ssc.gov.in/,Verified,First row,https://ssc.gov.in/2021.pdf,',
+    ].join('\n');
+
+    const res = await request(app)
+      .post('/api/v1/admin/import/preview')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        fileName: 'multi.csv',
+        format: 'csv',
+        content: csvText,
+        autoPublishVerified: false,
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.summary).toEqual({
+      total: 4,
+      create: 1,
+      update: 2,
+      error: 1,
+    });
+    // Row 1 keeps PUBLISHED despite "Partially verified" & detects date/summary/examDate/PYQ changes
+    expect(res.body.data.rows[0].action).toBe('UPDATE');
+    expect(res.body.data.rows[0].targetStatus).toBe('PUBLISHED');
+    expect(res.body.data.rows[0].preservedPublished).toBe(true);
+    expect(res.body.data.rows[0].pyqCount).toBe(2);
+    expect(res.body.data.rows[0].hasExamDate).toBe(true);
+    expect(res.body.data.rows[0].changedFields).toEqual(
+      expect.arrayContaining(['summary', 'applicationCloseAt', 'examDate', 'previousYearPapers']),
+    );
+    // Row 2 fails inverted close < open window
+    expect(res.body.data.rows[1].action).toBe('ERROR');
+    // Row 3 & Row 4 share NEW-2 -> CREATE then UPDATE
+    expect(res.body.data.rows[2].action).toBe('CREATE');
+    expect(res.body.data.rows[3].action).toBe('UPDATE');
+  });
+
+  it('commits CSV rows reusing curated authority, syncing examDate event, PYQs, and OpportunityVersion', async () => {
+    const token = signAdminToken({
+      sub: '00000000-0000-4000-8000-000000000010',
+      email: 'admin@navik.local',
+      role: 'ADMIN',
+    });
+
+    mockPrisma.opportunity.findMany.mockResolvedValueOnce([]);
+    mockPrisma.authority.findFirst.mockResolvedValueOnce({
+      id: 'auth-bpsc',
+      slug: 'bpsc',
+      name: 'Bihar Public Service Commission (BPSC)',
+    });
+    mockPrisma.opportunity.findFirst.mockResolvedValueOnce(null);
+    mockPrisma.opportunity.create.mockResolvedValueOnce({ id: 'opp-created-1' });
+    mockPrisma.opportunityEvent.upsert.mockResolvedValueOnce({ id: 'ev-1' });
+    mockPrisma.previousYearPaper.upsert.mockResolvedValue({ id: 'pyq-1' });
+    mockPrisma.auditLog.create.mockResolvedValueOnce({ id: 'audit-1' });
+
+    const csvText = [
+      'external_id,title,authority,category,region,application_start,application_end,exam_date,fee,official_notice_url,verification_status,PYQ_2024',
+      'BPSC-NEW-72,BPSC 72nd CCE 2026,Bihar Public Service Commission (BPSC),Govt jobs,Bihar,01/05/2026,30/05/2026,15/07/2026,Rs 600,https://bpsc.bihar.gov.in/,Verified,https://bpsc.bihar.gov.in/2024.pdf',
+    ].join('\n');
+
+    const res = await request(app)
+      .post('/api/v1/admin/import/commit')
+      .set('Authorization', `Bearer ${token}`)
+      .send({
+        fileName: 'bpsc-update.csv',
+        format: 'csv',
+        content: csvText,
+        autoPublishVerified: true,
+      });
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toEqual({
+      created: 1,
+      updated: 0,
+      pyqsAdded: 1,
+      eventsSynced: 1,
+      skippedErrors: 0,
+    });
+    expect(mockPrisma.authority.findFirst).toHaveBeenCalled();
+    expect(mockPrisma.opportunityEvent.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { externalId: 'BPSC-NEW-72-EXAM' },
+      }),
+    );
+    expect(mockPrisma.previousYearPaper.upsert).toHaveBeenCalledTimes(1);
   });
 });

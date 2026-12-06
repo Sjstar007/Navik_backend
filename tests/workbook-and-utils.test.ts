@@ -26,6 +26,18 @@ describe('IST Date Rules & SSRF URL Security', () => {
     expect(close).not.toBeNull();
     expect(isValidDateWindow(open, close)).toBe(true);
     expect(isValidDateWindow(close, open)).toBe(false);
+
+    // Supports DD/MM/YYYY, named months, and Excel serials while rejecting invalid calendar dates
+    expect(extractFirstIstDateFromText('30/11/2026', false)?.toISOString()).toBe(
+      '2026-11-29T18:30:00.000Z',
+    );
+    expect(extractFirstIstDateFromText('01 May 2026', false)?.toISOString()).toBe(
+      '2026-04-30T18:30:00.000Z',
+    );
+    expect(extractFirstIstDateFromText('46143', false)?.toISOString()).toBe(
+      '2026-04-30T18:30:00.000Z',
+    );
+    expect(extractFirstIstDateFromText('31/02/2026')).toBeNull();
   });
 
   it('blocks SSRF targets such as localhost, private IPs, metadata IPs, and non-HTTP schemes', () => {

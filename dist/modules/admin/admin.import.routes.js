@@ -16,6 +16,7 @@ adminImportRouter.post('/import/preview', validateRequest({ body: importPayloadS
         res.status(200).json({
             data: {
                 summary: result.summary,
+                truncated: result.truncated,
                 rows: result.rows,
             },
         });
