@@ -80,4 +80,6 @@ jobs:
 
           if [ -n "$BACKEND_PUBLIC_URL" ]; then
             echo "Render target health endpoint: ${BACKEND_PUBLIC_URL%/}/health"
+          else
+            echo "Render target health endpoint: https://api.avsarpath.com/health"
           fi
