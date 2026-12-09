@@ -101,6 +101,19 @@ export function buildPublicOpportunityWhere(
     { archivedAt: null },
   ];
 
+  if (query.withPapers) {
+    andConditions.push({
+      previousYearPapers: {
+        some: {
+          OR: [
+            { paperUrl: { startsWith: 'https://', mode: 'insensitive' } },
+            { paperUrl: { startsWith: 'http://', mode: 'insensitive' } },
+          ],
+        },
+      },
+    });
+  }
+
   if (query.category) {
     andConditions.push({
       category: { equals: query.category, mode: 'insensitive' },

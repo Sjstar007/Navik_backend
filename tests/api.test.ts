@@ -125,6 +125,39 @@ describe('Phase 1 Public API Endpoints & Security Gates', () => {
     });
   });
 
+  it('filters listings with usable paper links before counting and paginating', async () => {
+    mockPrisma.opportunity.findMany.mockResolvedValueOnce([]);
+    mockPrisma.opportunity.count.mockResolvedValueOnce(8);
+
+    const res = await request(app).get(
+      '/api/v1/opportunities?authority=ssc&withPapers=1&page=2&pageSize=6',
+    );
+
+    expect(res.status).toBe(200);
+    expect(res.body.data.totalPages).toBe(2);
+    const where = {
+      AND: expect.arrayContaining([
+        { publicationStatus: 'PUBLISHED' },
+        { archivedAt: null },
+        { authority: { slug: { equals: 'ssc', mode: 'insensitive' } } },
+        {
+          previousYearPapers: {
+            some: {
+              OR: [
+                { paperUrl: { startsWith: 'https://', mode: 'insensitive' } },
+                { paperUrl: { startsWith: 'http://', mode: 'insensitive' } },
+              ],
+            },
+          },
+        },
+      ]),
+    };
+    expect(mockPrisma.opportunity.count).toHaveBeenCalledWith({ where });
+    expect(mockPrisma.opportunity.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where, skip: 6, take: 6 }),
+    );
+  });
+
   it('GET /api/v1/opportunities rejects invalid pagination or enum values with 400', async () => {
     const res = await request(app).get('/api/v1/opportunities?page=0&sort=invalid');
 

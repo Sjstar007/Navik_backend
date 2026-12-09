@@ -40,6 +40,7 @@ export const HOME_CATEGORIES = [
 
 export const listOpportunitiesQuerySchema = z.object({
   q: z.string().trim().max(120).optional(),
+  withPapers: z.enum(['1']).optional(),
   category: z.string().trim().max(64).optional(),
   homeCategory: z.enum(HOME_CATEGORIES).optional(),
   authority: z.string().trim().max(64).optional(),

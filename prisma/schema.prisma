@@ -141,6 +141,7 @@ model Authority {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  exams           Exam[]
   sourceEndpoints SourceEndpoint[]
   opportunities   Opportunity[]
 
@@ -216,6 +217,8 @@ model Opportunity {
   updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz(6)
   archivedAt         DateTime?         @map("archived_at") @db.Timestamptz(6)
 
+  examId            String?              @map("exam_id") @db.Uuid
+  exam              Exam?                @relation(fields: [examId], references: [id], onDelete: Restrict)
   authority         Authority            @relation(fields: [authorityId], references: [id], onDelete: Restrict)
   verifiedBy        User?                @relation("OpportunityVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
   createdBy         User?                @relation("OpportunityCreator", fields: [createdById], references: [id], onDelete: SetNull)
@@ -227,6 +230,7 @@ model Opportunity {
   savedBy            SavedOpportunity[]
   correctionReports  CorrectionReport[]
 
+  @@index([examId])
   @@index([authorityId, noticeNumber, noticeYear])
   @@index([publicationStatus, lifecycleStatus, publishedAt])
   @@index([applicationCloseAt])
@@ -445,8 +449,11 @@ model PreviousYearPaper {
   confidenceStatus ConfidenceStatus @default(NEEDS_REVIEW) @map("confidence_status")
   createdAt        DateTime         @default(now()) @map("created_at") @db.Timestamptz(6)
 
+  examId      String?     @map("exam_id") @db.Uuid
+  exam        Exam?       @relation(fields: [examId], references: [id], onDelete: Restrict)
   opportunity Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
 
+  @@index([examId, year(sort: Desc), id])
   @@unique([opportunityId, year, title])
   @@map("previous_year_papers")
 }
@@ -474,4 +481,56 @@ model AdCampaign {
 
   @@index([status, placement, priority])
   @@map("ad_campaigns")
+}
+
+model Exam {
+  id          String                   @id @default(uuid()) @db.Uuid
+  slug        String                   @unique
+  name        String
+  authorityId String                   @map("authority_id") @db.Uuid
+  authority   Authority                @relation(fields: [authorityId], references: [id], onDelete: Restrict)
+  aliases     ExamAlias[]
+  categories  ExamCategoryAssignment[]
+  listings    Opportunity[]
+  papers      PreviousYearPaper[]
+
+  @@index([authorityId])
+  @@map("exams")
+}
+
+model ExamCategory {
+  id           String                   @id @default(uuid()) @db.Uuid
+  slug         String
+  label        String
+  displayOrder Int                      @default(0) @map("display_order")
+  parentId     String?                  @map("parent_id") @db.Uuid
+  parent       ExamCategory?            @relation("ExamCategoryTree", fields: [parentId], references: [id], onDelete: Restrict)
+  children     ExamCategory[]           @relation("ExamCategoryTree")
+  assignments  ExamCategoryAssignment[]
+
+  @@unique([parentId, slug])
+  // The migration also enforces unique root slugs with a partial index.
+  @@map("exam_categories")
+}
+
+model ExamCategoryAssignment {
+  categoryId String       @map("category_id") @db.Uuid
+  examId     String       @map("exam_id") @db.Uuid
+  category   ExamCategory @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  exam       Exam         @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@id([categoryId, examId])
+  @@index([examId])
+  @@map("exam_category_assignments")
+}
+
+model ExamAlias {
+  examId          String @map("exam_id") @db.Uuid
+  normalizedAlias String @map("normalized_alias")
+  label           String
+  exam            Exam   @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@id([examId, normalizedAlias])
+  @@index([normalizedAlias])
+  @@map("exam_aliases")
 }
