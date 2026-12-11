@@ -141,6 +141,7 @@ model Authority {
   createdAt      DateTime @default(now()) @map("created_at") @db.Timestamptz(6)
   updatedAt      DateTime @updatedAt @map("updated_at") @db.Timestamptz(6)
 
+  translations    AuthorityTranslation[]
   exams           Exam[]
   sourceEndpoints SourceEndpoint[]
   opportunities   Opportunity[]
@@ -223,6 +224,7 @@ model Opportunity {
   verifiedBy        User?                @relation("OpportunityVerifier", fields: [verifiedById], references: [id], onDelete: SetNull)
   createdBy         User?                @relation("OpportunityCreator", fields: [createdById], references: [id], onDelete: SetNull)
   updatedBy         User?                @relation("OpportunityUpdater", fields: [updatedById], references: [id], onDelete: SetNull)
+  translations       OpportunityTranslation[]
   versions           OpportunityVersion[]
   events             OpportunityEvent[]
   corrigenda         Corrigendum[]
@@ -533,4 +535,45 @@ model ExamAlias {
   @@id([examId, normalizedAlias])
   @@index([normalizedAlias])
   @@map("exam_aliases")
+}
+
+enum TranslationReviewStatus {
+  DRAFT
+  NEEDS_REVIEW
+  PUBLISHED
+}
+
+model AuthorityTranslation {
+  authorityId             String                  @map("authority_id") @db.Uuid
+  locale                  String
+  draftName               String                  @map("draft_name")
+  draftDescription        String                  @map("draft_description")
+  draftSourceRevision     String                  @map("draft_source_revision")
+  reviewStatus            TranslationReviewStatus @default(DRAFT) @map("review_status")
+  version                 Int                     @default(1)
+  publishedName           String?                 @map("published_name")
+  publishedDescription    String?                 @map("published_description")
+  publishedSourceRevision String?                 @map("published_source_revision")
+  publishedAt             DateTime?               @map("published_at") @db.Timestamptz(6)
+  updatedAt               DateTime                @updatedAt @map("updated_at") @db.Timestamptz(6)
+  authority               Authority               @relation(fields: [authorityId], references: [id], onDelete: Restrict)
+
+  @@id([authorityId, locale])
+  @@map("authority_translations")
+}
+
+model OpportunityTranslation {
+  opportunityId           String      @map("opportunity_id") @db.Uuid
+  locale                  String
+  draft                   Json
+  draftSourceRevision     String      @map("draft_source_revision")
+  published               Json?
+  publishedSourceRevision String?     @map("published_source_revision")
+  publishedAt             DateTime?   @map("published_at") @db.Timestamptz(6)
+  version                 Int         @default(1)
+  updatedAt               DateTime    @updatedAt @map("updated_at") @db.Timestamptz(6)
+  opportunity             Opportunity @relation(fields: [opportunityId], references: [id], onDelete: Cascade)
+
+  @@id([opportunityId, locale])
+  @@map("opportunity_translations")
 }

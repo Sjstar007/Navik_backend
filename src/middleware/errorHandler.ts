@@ -22,6 +22,17 @@ function isDatabaseConnectivityError(err: unknown): boolean {
 export function errorHandler(err: unknown, req: Request, res: Response, _next: NextFunction): void {
   const requestId = typeof res.locals.requestId === 'string' ? res.locals.requestId : undefined;
 
+  if (typeof err === 'object' && err !== null && 'type' in err && err.type === 'entity.too.large') {
+    res.status(413).json({
+      error: {
+        code: 'PAYLOAD_TOO_LARGE',
+        message: 'The upload is too large. Split the file into smaller batches.',
+        requestId,
+      },
+    });
+    return;
+  }
+
   if (err instanceof AppError) {
     res.status(err.statusCode).json({
       error: {

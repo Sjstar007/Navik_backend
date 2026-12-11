@@ -9,12 +9,18 @@ import { eventsRouter } from '../modules/events/events.routes.js';
 import { healthRouter } from '../modules/health/health.routes.js';
 import { opportunitiesRouter } from '../modules/opportunities/opportunities.routes.js';
 
+import { publicAuthorityTranslationRouter } from '../modules/translations/authority-translations.routes.js';
+
+import { publicOpportunityTranslationRouter } from '../modules/translations/opportunity-translations.routes.js';
+
 export const v1Router = Router();
 
 v1Router.use(healthRouter);
 v1Router.use(opportunitiesRouter);
+v1Router.use(publicOpportunityTranslationRouter);
 v1Router.use(categoriesRouter);
 v1Router.use(authoritiesRouter);
+v1Router.use(publicAuthorityTranslationRouter);
 v1Router.use(eventsRouter);
 v1Router.use(correctionReportsRouter);
 v1Router.use(campaignsRouter);

@@ -42,6 +42,7 @@ export function createApp(): express.Express {
   );
 
   app.use('/api/v1/admin/import', express.json({ limit: '6mb' }));
+  app.use('/api/v1/admin/opportunity-translations/import', express.json({ limit: '2mb' }));
   app.use(express.json({ limit: '256kb' }));
   app.use(express.urlencoded({ extended: false, limit: '256kb' }));
 
